@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MotionColBert: Fine-grained Motion Retrieval</title>
+<meta name="description" content="Fine-grained Motion Retrieval via Joint-Angle Motion Images and Token-Patch Late Interaction (ACCV 2026).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header class="nav" id="nav">
+  <a class="brand" href="#top">MotionColBert</a>
+  <nav class="links">
+    <a href="#motivation">Motivation</a><a href="#method">Method</a><a href="#image">Motion Image</a><a href="#maxsim">MaxSim</a>
+    <a href="#retrieval">Retrieval</a><a href="#results">Results</a><a href="#cite">Citation</a>
+  </nav>
+  <a class="btn small" href="https://github.com/yaozhang182/MotionColBert">GitHub</a>
+</header>
+
+<main id="top">
+<section class="hero">
+  <p class="eyebrow">ACCV 2026</p>
+  <h1>MotionColBert</h1>
+  <p class="lead">Fine-grained Motion Retrieval via Joint-Angle Motion Images and Token-Patch Late Interaction</p>
+  <p class="authors">Yao Zhang<sup>1</sup> · Zhuchenyang Liu<sup>1</sup> · Yanlan He<sup>2</sup> · Thomas Ploetz<sup>3</sup> · Yu Xiao<sup>1</sup><br>
+    <span><sup>1</sup>Aalto University · <sup>2</sup>Fudan University · <sup>3</sup>Georgia Institute of Technology</span></p>
+  <div class="cta">
+    <a class="btn primary" href="https://arxiv.org/abs/2603.09930">Paper</a>
+    <a class="btn" href="https://github.com/yaozhang182/MotionColBert">Code</a>
+    <a class="btn" href="https://huggingface.co/zyyy12138/MotionColBert">Models</a>
+    <a class="btn" href="#cite">BibTeX</a>
+  </div>
+  <div class="stage hero-stage">
+    <div class="viewer" id="heroViewer"></div>
+    <p class="stage-cap" id="heroCap"></p>
+  </div>
+</section>
+
+<section class="band alt" id="motivation">
+  <div class="wrap">
+    <h2>Motivation</h2>
+    <p class="lead">Text-motion retrieval finds the motion that matches a sentence, or the sentence that matches a motion. Most methods encode each side as a single vector. A single vector loses local detail, such as which joint moves and when, and the match cannot be inspected.</p>
+    <p class="lead">MotionColBert keeps one embedding per word and one per motion patch, and compares them directly.</p>
+  </div>
+</section>
+
+<section class="band" id="method">
+  <div class="wrap">
+    <h2>Method</h2>
+    <p class="lead">The model has three parts, numbered as in Figure 1 of the paper. Select a part to read what it does.</p>
+    <div class="seg" id="pipeTabs">
+      <button data-g="1" class="on">(1) Motion Image</button><button data-g="2">(2) Late interaction</button><button data-g="3">(3) MLM</button>
+    </div>
+    <div class="arch" id="pipe">
+      <div class="pbox s1" data-g="1">
+        <h4>(1) Motion Image construction</h4>
+        <div class="flow">
+          <div class="blk"><div class="mini-stage"><div class="viewer" id="pipeViewer"></div></div><span>Motion sequence</span></div>
+          <div class="step"><span>joint angle<br>extraction</span><i class="arr"></i></div>
+          <div class="blk"><canvas id="pipeAng"></canvas><span>Joint angles: 29 values per frame</span></div>
+          <div class="step"><span>per-joint<br>linear projection</span><i class="arr"></i></div>
+          <div class="blk"><canvas id="pipeImg"></canvas><span>Motion Image: 224 × 224, 16 px per joint</span></div>
+        </div>
+      </div>
+      <div class="arch-row">
+        <div class="pbox s3" data-g="3">
+          <h4>(3) Masked language modeling</h4>
+          <span class="tag">Masked text input</span><div class="words" id="pipeMask"></div>
+          <i class="arr down"></i><div class="enc text">Text encoder</div><i class="arr down"></i>
+          <span class="tag">Masked token prediction</span><div class="words" id="pipePred"></div>
+          <div class="loss">MLM loss, training only</div>
+        </div>
+        <div class="pbox s2" data-g="2">
+          <h4>(2) Token-patch late interaction</h4>
+          <div class="two">
+            <div class="col"><span class="tag">Clean text input</span><div class="words" id="pipeText"></div><i class="arr down"></i>
+              <div class="enc text">Text encoder</div><i class="arr down"></i><div class="dots tk" id="pipeTok"></div><span class="tag">one embedding per token</span></div>
+            <div class="col"><span class="tag">Motion Image from (1)</span><i class="arr down"></i>
+              <div class="enc motion">Motion encoder (ViT)</div><i class="arr down"></i><div class="dots pat" id="pipePatch"></div><span class="tag">196 patch embeddings</span></div>
+          </div>
+          <div class="flow sim">
+            <div class="blk"><canvas id="pipeSim"></canvas><span>Illustration: similarity of each token (row) to each patch (column)</span></div>
+            <div class="step"><span>max over<br>patches</span><i class="arr"></i></div>
+            <div class="blk"><canvas id="pipeMax"></canvas><span>&nbsp;</span></div>
+            <div class="step"><span>mean over<br>tokens</span><i class="arr"></i></div>
+            <div class="blk"><div class="score" id="pipeScore"></div><span>MaxSim score</span></div>
+            <div class="step"><span>training</span><i class="arr"></i></div>
+            <div class="blk"><div class="loss">contrastive loss</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pipe-desc" id="pipeDesc"></div>
+  </div>
+</section>
+
+<section class="band alt" id="image">
+  <div class="wrap">
+    <h2>Motion Image</h2>
+    <p class="lead">Each row is one joint and each column is one frame. Move the pointer over a row to highlight that joint on the body. Click the image to jump to that frame.</p>
+    <div class="chips" data-picker></div>
+    <div class="player">
+      <div class="stage"><div class="viewer" id="imgViewer"></div><p class="stage-cap" data-cap></p></div>
+      <div class="panel">
+        <div class="mi-wrap">
+          <div class="mi-labels" id="miLabels"></div>
+          <div class="mi-canvas"><canvas id="miCanvas"></canvas></div>
+        </div>
+        <p class="note">The image is the actual input of the ViT for this motion. It is computed with the model used for the score maps in the paper.</p>
+        <div class="curves" id="curves"></div>
+        <p class="note">Joint angles are measured relative to the parent body segment, so they do not depend on where the person is. The global position is kept as a separate row.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="maxsim">
+  <div class="wrap">
+    <h2>Token-patch matching</h2>
+    <p class="lead">For each word in the caption, the model takes the motion patch with the highest similarity. The map shows the similarity averaged over all words. Each cell is one patch: one joint over 16 frames (0.8 s). The body is colored by the values at the current time.</p>
+    <div class="chips" data-picker></div>
+    <div class="player">
+      <div class="stage"><div class="viewer" id="simViewer"></div><p class="stage-cap" data-cap></p></div>
+      <div class="panel">
+        <div class="mi-wrap">
+          <div class="mi-labels" id="simLabels"></div>
+          <div class="mi-canvas"><canvas id="simCanvas"></canvas></div>
+        </div>
+        <div class="scale"><span>low similarity</span><i></i><span>high similarity</span></div>
+        <p class="note" id="simNote"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="retrieval">
+  <div class="wrap">
+    <h2>Retrieval examples</h2>
+    <p class="lead">Text-to-motion retrieval on the HumanML3D test set with the released model. Each query is ranked against all <span id="galleryN"></span> test motions. The top five results are shown.</p>
+    <div class="chips" id="queryChips"></div>
+    <p class="quote" id="queryText"></p>
+    <div class="results" id="resultCards"></div>
+  </div>
+</section>
+
+<section class="band" id="results">
+  <div class="wrap">
+    <h2>Results</h2>
+    <p class="lead">Recall@K and median rank on the full test sets. MotionColBert uses ViT-B and DistilBERT. MotionColBert-L uses ViT-L and RoBERTa-L.</p>
+    <div class="toggles">
+      <div class="seg" id="segData"><button data-v="H" class="on">HumanML3D</button><button data-v="K">KIT-ML</button></div>
+      <div class="seg" id="segDir"><button data-v="0" class="on">Text-to-motion</button><button data-v="1">Motion-to-text</button></div>
+      <div class="seg" id="segMetric"><button data-v="0">R@1</button><button data-v="2">R@3</button><button data-v="3">R@5</button><button data-v="4" class="on">R@10</button><button data-v="5">MedR</button></div>
+    </div>
+    <div class="bars" id="bars"></div>
+    <p class="note">† trained with LLM-generated text. Numbers are from Table 2 of the paper.</p>
+
+    <div class="cards two" style="margin-top:72px">
+      <div class="card"><h3>Ablation</h3>
+        <p>Text-to-motion R@10 on HumanML3D with ViT-L and RoBERTa-L. MLM improves MaxSim matching and lowers global matching.</p>
+        <div class="bars compact" id="ablBars"></div></div>
+      <div class="card"><h3>Storage and query time</h3>
+        <p>MaxSim stores 196 vectors per motion. Product quantization (PQ) reduces the storage by 16×.</p>
+        <div class="facts tight">
+          <div><b>837 → 52 MB</b><span>HumanML3D gallery, before and after PQ</span></div>
+          <div><b>−0.41</b><span>change in T2M R@10 with PQ</span></div>
+          <div><b>4.1 ms</b><span>query time (3.1 ms for MoPatch with one vector per motion)</span></div>
+        </div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="cite">
+  <div class="wrap narrow">
+    <h2>Citation</h2>
+    <pre id="bibtex">@inproceedings{zhang2026motioncolbert,
+  title     = {Fine-grained Motion Retrieval via Joint-Angle Motion Images and Token-Patch Late Interaction},
+  author    = {Zhang, Yao and Liu, Zhuchenyang and He, Yanlan and Ploetz, Thomas and Xiao, Yu},
+  booktitle = {Proceedings of the Asian Conference on Computer Vision (ACCV)},
+  year      = {2026}
+}</pre>
+    <div class="cta">
+      <button class="btn primary" id="copyBib">Copy BibTeX</button>
+      <a class="btn" href="https://arxiv.org/abs/2603.09930">Paper</a>
+      <a class="btn" href="https://github.com/yaozhang182/MotionColBert">Code</a>
+      <a class="btn" href="https://huggingface.co/zyyy12138/MotionColBert">Models</a>
+    </div>
+    <p class="note" style="margin-top:36px">This work was a part of Finland's Ministry of Education and Culture's Doctoral Education Pilot under Decision No. VN/3137/2024-OKM-6 (The Finnish Doctoral Program Network in Artificial Intelligence, AI-DOC).</p>
+  </div>
+</section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
