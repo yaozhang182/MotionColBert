@@ -4,6 +4,8 @@ Official code for **Fine-grained Motion Retrieval via Joint-Angle Motion Images 
 
 Yao Zhang, Zhuchenyang Liu, Yanlan He, Thomas Ploetz, Yu Xiao
 
+[Project page](https://yaozhang182.github.io/MotionColBert/) · [Paper (arXiv)](https://arxiv.org/abs/2603.09930) · [Models (Hugging Face)](https://huggingface.co/zyyy12138/MotionColBert)
+
 MotionColBert converts a 3D skeleton sequence into a **joint-angle Motion Image**: each of 14 body parts
 (ISB joint angles) occupies one 16-pixel band, and time runs along the other axis. The image is encoded
 with a ViT, the caption with a Transformer language model, and the two are matched with
